@@ -16,41 +16,41 @@ public class TripService : ITripService
     }
 
     public List<Trip> GetAll(
-    string? status = null,
-    int? carriageId = null)
-{
-    var query = _db.Trips.AsNoTracking();
-
-    if (!string.IsNullOrWhiteSpace(status))
+        string? status = null,
+        int? carriageId = null)
     {
-        if (status != "New" &&
-            status != "InProgress" &&
-            status != "Closed" &&
-            status != "Cancelled")
+        var query = _db.Trips.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(status))
         {
-            throw new ArgumentException(
-                "Недопустимый статус поездки.");
+            if (status != "New" &&
+                status != "InProgress" &&
+                status != "Closed" &&
+                status != "Cancelled")
+            {
+                throw new ArgumentException(
+                    "Недопустимый статус поездки.");
+            }
+
+            query = query.Where(t => t.Status == status);
         }
 
-        query = query.Where(t => t.Status == status);
-    }
-
-    if (carriageId.HasValue)
-    {
-        if (carriageId.Value <= 0)
+        if (carriageId.HasValue)
         {
-            throw new ArgumentException(
-                "CarriageId должен быть больше 0.");
+            if (carriageId.Value <= 0)
+            {
+                throw new ArgumentException(
+                    "CarriageId должен быть больше 0.");
+            }
+
+            query = query.Where(
+                t => t.CarriageId == carriageId.Value);
         }
 
-        query = query.Where(
-            t => t.CarriageId == carriageId.Value);
+        return query
+            .OrderByDescending(t => t.CreatedAt)
+            .ToList();
     }
-
-    return query
-        .OrderByDescending(t => t.CreatedAt)
-        .ToList();
-}
 
     public Trip? GetById(int id) =>
         _db.Trips.AsNoTracking()
@@ -90,9 +90,13 @@ public class TripService : ITripService
                 "Пользователь не существует.");
         }
 
+        // Создание поездки и присвоение номера
+        // выполняются в одной транзакции
+        using var transaction = _db.Database.BeginTransaction();
+
         var trip = new Trip
         {
-            Number = $"TMP-{DateTime.UtcNow.Ticks:X16}",
+            Number = Guid.NewGuid().ToString("N")[..20],
             Title = title,
             Description = description,
             CarriageId = request.CarriageId,
@@ -104,6 +108,14 @@ public class TripService : ITripService
 
         _db.Trips.Add(trip);
         _db.SaveChanges();
+
+        // Формируем человекочитаемый номер
+        // на основе полученного идентификатора
+        trip.Number = $"П-{trip.Id:D4}";
+
+        _db.SaveChanges();
+
+        transaction.Commit();
 
         return trip;
     }

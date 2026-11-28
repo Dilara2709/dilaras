@@ -4,12 +4,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // Учебная «база» — массив поездок
 let mockItems = [
   {
-    id: 1, number: 'П-101', title: 'Москва — Казань',
+    id: 1, number: 'П-0001', title: 'Москва — Казань',
     description: 'Ночной поезд, 12 часов в пути. Есть тихий вагон.',
     status: 'New', carriageId: 4, createdByUserId: 1, assigneeUserId: null
   },
   {
-    id: 2, number: 'П-102', title: 'Санкт-Петербург — Москва',
+    id: 2, number: 'П-0002', title: 'Санкт-Петербург — Москва',
     description: 'Дневной экспресс, 4 часа. Ищем попутчиков для настольных игр.',
     status: 'InProgress', carriageId: 2, createdByUserId: 1, assigneeUserId: 2
   }
