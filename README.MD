@@ -161,3 +161,18 @@ Frontend:
 cd frontend
 npm run build
 ```
+
+## Переключение между mock и реальным API
+
+Режим работы frontend определяется переменной окружения VITE_USE_MOCK в файле frontend/.env.
+
+- `VITE_USE_MOCK=false` — работа с реальным Web API и PostgreSQL.
+- `VITE_USE_MOCK=true` — использование тестовых mock-данных для поездок.
+
+По умолчанию используется реальный API.
+
+Основной маршрут API: `/api/trips`.
+
+На backend настроен CORS для запросов с http://localhost:5173 к http://localhost:5000.
+
+После изменения переменных окружения необходимо перезапустить frontend.
