@@ -92,6 +92,10 @@ public class AppDbContext : DbContext
 
             // Уникальность логина
             entity.HasIndex(e => e.Login).IsUnique();
+            entity.Property(e => e.PasswordHash)
+                    .HasColumnName("password_hash")
+                    .HasMaxLength(255)
+                    .IsRequired();
         });
     }
 }

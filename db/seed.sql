@@ -1,4 +1,3 @@
-
 -- Справочник типов вагонов
 INSERT INTO carriages (id, name, type) VALUES
   (1, 'Плацкарт', 'economy'),
@@ -6,12 +5,19 @@ INSERT INTO carriages (id, name, type) VALUES
   (3, 'СВ', 'business'),
   (4, 'Тихий вагон', 'quiet');
 
--- Пользователи
-INSERT INTO users (id, login, full_name, role) VALUES
-  (1, 'ivan_p', 'Иванов Иван', 'passenger'),
-  (2, 'petrova_a', 'Петрова Анна', 'passenger'),
-  (3, 'sidorov_k', 'Сидоров Константин', 'conductor'),
-  (4, 'admin', 'Администратор', 'admin');
+-- Пользователи с хэшами паролей PBKDF2
+INSERT INTO users (id, login, full_name, role, password_hash) VALUES
+  (1, 'ivan_p', 'Иванов Иван', 'passenger',
+   'AQAAAAIAAYagAAAAEIcmV9MJFEEY6t3/QWXweXP0BUO52SZp/5uMmq9+xwwWeZ4zlTsZJ3zL1H5OwdTfKQ=='),
+
+  (2, 'petrova_a', 'Петрова Анна', 'passenger',
+   'AQAAAAIAAYagAAAAEHqlJBS1GAxFhI53B6MhnqN8i7aBVcCwaowXHOh3LRv8vNXx9llp05CxrmEkrlouuw=='),
+
+  (3, 'sidorov_k', 'Сидоров Константин', 'conductor',
+   'AQAAAAIAAYagAAAAEH/xFICwJ19jULToasvxxQMUvJGEXe7/tgAnWfurxJK3wQshpPzJtwL9X+6lN6SS9A=='),
+
+  (4, 'admin', 'Администратор', 'admin',
+   'AQAAAAIAAYagAAAAEBQhgd/pyQNAzm6iQE2HYcyVmSKKbyT1kvGSWMHT0JOEbUM+aFR2LqfQ/uVth5Odjw==');
 
 -- Поездки — представлены все четыре статуса
 -- Номер формируется в едином формате П-0001

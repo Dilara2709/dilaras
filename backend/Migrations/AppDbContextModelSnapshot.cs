@@ -142,6 +142,12 @@ namespace backend.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("login");
 
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("password_hash");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)

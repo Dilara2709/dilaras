@@ -17,6 +17,7 @@ CREATE TABLE users (
     login varchar(50) NOT NULL,
     full_name varchar(200) NOT NULL,
     role varchar(20) NOT NULL,
+    password_hash varchar(255) NOT NULL,
     CONSTRAINT "CK_users_role"
         CHECK (role IN ('passenger', 'conductor', 'admin'))
 );
