@@ -1,26 +1,70 @@
+
 <script setup>
-// Пока ничего — только разметка
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { login } from '../api/auth.js'
+
+const router = useRouter()
+
+const loginValue = ref('')
+const password = ref('')
+const error = ref('')
+const loading = ref(false)
+
+async function handleLogin() {
+  error.value = ''
+  loading.value = true
+
+  try {
+    await login(loginValue.value.trim(), password.value)
+    password.value = ''
+    await router.push('/')
+  } catch (err) {
+    error.value = err.message || 'Ошибка авторизации'
+  } finally {
+    loading.value = false
+  }
+}
 </script>
 
 <template>
   <main>
     <h2>Вход в «РЖД Соседи»</h2>
+
     <p class="hint">
-      Авторизация через электронный документооборот РЖД.
-      Анкета пассажира заполняется один раз.
+      Введите логин и пароль для входа в систему.
     </p>
-    <form @submit.prevent>
+
+    <form @submit.prevent="handleLogin">
       <label>
         Логин
-        <input name="login" autofocus />
+        <input
+          v-model="loginValue"
+          name="login"
+          autocomplete="username"
+          required
+          autofocus
+        />
       </label>
 
       <label>
         Пароль
-        <input type="password" name="password" />
+        <input
+          v-model="password"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          required
+        />
       </label>
 
-      <button type="submit">Войти</button>
+      <p v-if="error" class="error" role="alert">
+        {{ error }}
+      </p>
+
+      <button type="submit" :disabled="loading">
+        {{ loading ? 'Вход...' : 'Войти' }}
+      </button>
     </form>
   </main>
 </template>
@@ -48,5 +92,15 @@ input {
 
 form button[type='submit'] {
   margin-top: 8px;
+}
+
+.error {
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 </style>

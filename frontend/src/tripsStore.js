@@ -3,7 +3,9 @@ import { ref } from 'vue'
 
 import {
   getTrips as apiGetTrips,
-  createTrip as apiCreateTrip
+  createTrip as apiCreateTrip,
+  assignTrip as apiAssignTrip,
+  changeTripStatus as apiChangeTripStatus
 } from './api/trips.js'
 
 import {
@@ -11,14 +13,12 @@ import {
   getUsers
 } from './api/dictionaries.js'
 
-// Справочники из PostgreSQL
 export const carriages = ref([])
 export const passengers = ref([])
-
-// Список поездок из PostgreSQL
 export const items = ref([])
 
-// Загрузка справочников
+let activeFilters = {}
+
 export async function loadDictionaries() {
   const [carriagesData, usersData] = await Promise.all([
     getCarriages(),
@@ -29,8 +29,9 @@ export async function loadDictionaries() {
   passengers.value = usersData
 }
 
-// Загрузка поездок с учётом фильтров
 export async function loadTrips(filters = {}) {
+  activeFilters = { ...filters }
+
   const [data] = await Promise.all([
     apiGetTrips(filters),
     loadDictionaries()
@@ -41,11 +42,26 @@ export async function loadTrips(filters = {}) {
   return data
 }
 
-// Создание поездки на сервере
 export async function addTrip(body) {
   const created = await apiCreateTrip(body)
 
   items.value.unshift(created)
 
   return created
+}
+
+export async function assignTrip(id, assigneeUserId) {
+  const updated = await apiAssignTrip(id, assigneeUserId)
+
+  await loadTrips(activeFilters)
+
+  return updated
+}
+
+export async function changeTripStatus(id, status) {
+  const updated = await apiChangeTripStatus(id, status)
+
+  await loadTrips(activeFilters)
+
+  return updated
 }

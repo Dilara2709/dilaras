@@ -1,12 +1,14 @@
-
 using backend.Dtos;
 using backend.Models;
 using backend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace backend.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/trips")]
 [Produces("application/json")]
 public class TripController : ControllerBase
@@ -22,45 +24,46 @@ public class TripController : ControllerBase
         _logger = logger;
     }
 
-    // GET /api/trips?status=New&carriageId=1
-[HttpGet]
-[ProducesResponseType(typeof(List<TripResponse>), 200)]
-[ProducesResponseType(typeof(ProblemDetails), 400)]
-[ProducesResponseType(typeof(ProblemDetails), 500)]
-public ActionResult<List<TripResponse>> GetAll(
-    [FromQuery] string? status,
-    [FromQuery] int? carriageId)
-{
-    try
+    // GET /api/trips
+    [HttpGet]
+    [ProducesResponseType(typeof(List<TripResponse>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(typeof(ProblemDetails), 400)]
+    [ProducesResponseType(typeof(ProblemDetails), 500)]
+    public ActionResult<List<TripResponse>> GetAll(
+        [FromQuery] string? status,
+        [FromQuery] int? carriageId)
     {
-        var items = _service.GetAll(status, carriageId)
-            .Select(ToResponse)
-            .ToList();
+        try
+        {
+            var items = _service.GetAll(status, carriageId)
+                .Select(ToResponse)
+                .ToList();
 
-        return Ok(items);
-    }
-    catch (ArgumentException ex)
-    {
-        return Problem(
-            statusCode: 400,
-            title: "Некорректные параметры фильтрации",
-            detail: ex.Message);
-    }
-    catch (Exception ex)
-    {
-        _logger.LogError(ex, "GetAll trips failed");
+            return Ok(items);
+        }
+        catch (ArgumentException ex)
+        {
+            return Problem(
+                statusCode: 400,
+                title: "Некорректные параметры фильтрации",
+                detail: ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "GetAll trips failed");
 
-        return Problem(
-            statusCode: 500,
-            title: "Не удалось получить список поездок");
+            return Problem(
+                statusCode: 500,
+                title: "Не удалось получить список поездок");
+        }
     }
-}
 
     // GET /api/trips/{id}
     [HttpGet("{id}")]
     [ProducesResponseType(typeof(TripResponse), 200)]
+    [ProducesResponseType(401)]
     [ProducesResponseType(typeof(ProblemDetails), 404)]
-    [ProducesResponseType(typeof(ProblemDetails), 500)]
     public ActionResult<TripResponse> GetById(int id)
     {
         var trip = _service.GetById(id);
@@ -74,26 +77,23 @@ public ActionResult<List<TripResponse>> GetAll(
     }
 
     // POST /api/trips
+    // Создавать поездки может только пассажир
     [HttpPost]
+    [Authorize(Roles = "passenger")]
     [ProducesResponseType(typeof(TripResponse), 201)]
     [ProducesResponseType(typeof(ProblemDetails), 400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     [ProducesResponseType(typeof(ProblemDetails), 500)]
     public ActionResult<TripResponse> Create(
-        [FromBody] CreateTripRequest request,
-        [FromHeader(Name = "X-User-Id")] int? userId)
+        [FromBody] CreateTripRequest request)
     {
-        if (!userId.HasValue || userId.Value <= 0)
-        {
-            return Problem(
-                statusCode: 400,
-                title: "Некорректные данные",
-                detail: "Укажите положительный X-User-Id");
-        }
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
 
         try
         {
-            var created = _service.Create(
-                request, userId.Value);
+            var created = _service.Create(request, userId);
 
             return CreatedAtAction(
                 nameof(GetById),
@@ -111,7 +111,7 @@ public ActionResult<List<TripResponse>> GetAll(
         {
             _logger.LogError(ex,
                 "CreateTrip failed; CarriageId={CarriageId}; UserId={UserId}",
-                request.CarriageId, userId.Value);
+                request.CarriageId, userId);
 
             return Problem(
                 statusCode: 500,
@@ -120,9 +120,13 @@ public ActionResult<List<TripResponse>> GetAll(
     }
 
     // PATCH /api/trips/{id}/assignee
+    // Назначать проводника может только администратор
     [HttpPatch("{id}/assignee")]
+    [Authorize(Roles = "admin")]
     [ProducesResponseType(typeof(TripResponse), 200)]
     [ProducesResponseType(typeof(ProblemDetails), 400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     [ProducesResponseType(typeof(ProblemDetails), 404)]
     [ProducesResponseType(typeof(ProblemDetails), 409)]
     [ProducesResponseType(typeof(ProblemDetails), 500)]
@@ -178,8 +182,11 @@ public ActionResult<List<TripResponse>> GetAll(
 
     // PATCH /api/trips/{id}/status
     [HttpPatch("{id}/status")]
+    [Authorize(Roles = "passenger,conductor")]
     [ProducesResponseType(typeof(TripResponse), 200)]
     [ProducesResponseType(typeof(ProblemDetails), 400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     [ProducesResponseType(typeof(ProblemDetails), 404)]
     [ProducesResponseType(typeof(ProblemDetails), 409)]
     [ProducesResponseType(typeof(ProblemDetails), 500)]
@@ -187,10 +194,15 @@ public ActionResult<List<TripResponse>> GetAll(
         int id,
         [FromBody] UpdateStatusRequest request)
     {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        var role = User.FindFirstValue(ClaimTypes.Role) ?? "";
+
         try
         {
             var updated = _service.ChangeStatus(
-                id, request.Status);
+                id, request.Status, userId, role);
 
             if (updated is null)
                 return Problem(
@@ -198,6 +210,10 @@ public ActionResult<List<TripResponse>> GetAll(
                     title: "Поездка не найдена");
 
             return Ok(ToResponse(updated));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
         }
         catch (ArgumentException ex)
         {
@@ -225,16 +241,24 @@ public ActionResult<List<TripResponse>> GetAll(
         }
     }
 
+    // Получение идентификатора из защищённой Cookie
+    private bool TryGetUserId(out int userId)
+    {
+        return int.TryParse(
+            User.FindFirstValue(ClaimTypes.NameIdentifier),
+            out userId) && userId > 0;
+    }
+
     private static TripResponse ToResponse(Trip t) => new()
-{
-    Id = t.Id,
-    Number = t.Number,
-    Title = t.Title,
-    Description = t.Description,
-    Status = t.Status,
-    CarriageId = t.CarriageId,
-    CreatedByUserId = t.CreatedByUserId,
-    AssigneeUserId = t.AssigneeUserId,
-    CreatedAt = t.CreatedAt
-};
+    {
+        Id = t.Id,
+        Number = t.Number,
+        Title = t.Title,
+        Description = t.Description,
+        Status = t.Status,
+        CarriageId = t.CarriageId,
+        CreatedByUserId = t.CreatedByUserId,
+        AssigneeUserId = t.AssigneeUserId,
+        CreatedAt = t.CreatedAt
+    };
 }

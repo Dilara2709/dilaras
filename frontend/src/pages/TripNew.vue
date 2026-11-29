@@ -107,11 +107,15 @@ async function onCreate() {
   } catch (err) {
     if (err.status === 400) {
       submitError.value = err.message || 'Проверьте поля'
+    } else if (err.status === 401) {
+      await router.push('/login')
+    } else if (err.status === 403) {
+      submitError.value = 'Недостаточно прав для создания поездки'
     } else if (err.status === 500) {
       submitError.value = 'Сервер не смог обработать запрос'
     } else {
       submitError.value =
-        'Нет связи. Проверьте, что приложение запущено'
+        err.message || 'Нет связи с сервером'
     }
   } finally {
     isSubmitting.value = false

@@ -1,4 +1,4 @@
-
+using Microsoft.AspNetCore.Authorization;
 using backend.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace backend.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/carriages")]
 [Produces("application/json")]
 public class CarriagesController : ControllerBase

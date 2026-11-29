@@ -1,16 +1,12 @@
 
 import { mockGetTrips, mockCreateTrip } from './mockTrips.js'
 
-// Используем реальный backend
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+
 const baseUrl = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
 ).replace(/\/+$/, '')
 
-// Идентификатор пользователя для учебного режима
-const userId = import.meta.env.VITE_USER_ID || '1'
-
-// Обработка ошибок API
 async function handleError(response, fallbackMessage) {
   const errData = await response.json().catch(() => ({}))
 
@@ -18,9 +14,16 @@ async function handleError(response, fallbackMessage) {
     ? Object.values(errData.errors).flat().join(' ')
     : ''
 
+  const messages = {
+    401: 'Необходимо войти в систему',
+    403: 'Недостаточно прав для выполнения действия',
+    429: 'Слишком много запросов'
+  }
+
   throw {
     status: response.status,
     message:
+      messages[response.status] ||
       errData.detail ||
       validationErrors ||
       errData.message ||
@@ -29,7 +32,6 @@ async function handleError(response, fallbackMessage) {
   }
 }
 
-// GET /api/trips — получение списка с фильтрами
 export async function getTrips(filters = {}) {
   if (USE_MOCK) {
     const mock = await mockGetTrips()
@@ -62,7 +64,9 @@ export async function getTrips(filters = {}) {
 
   const url = `${baseUrl}/api/trips${query ? `?${query}` : ''}`
 
-  const response = await fetch(url)
+  const response = await fetch(url, {
+    credentials: 'include'
+  })
 
   if (!response.ok) {
     await handleError(response, 'Не удалось загрузить список')
@@ -71,7 +75,6 @@ export async function getTrips(filters = {}) {
   return await response.json()
 }
 
-// POST /api/trips — создать поездку
 export async function createTrip(body) {
   if (USE_MOCK) {
     const mock = await mockCreateTrip(body)
@@ -88,15 +91,55 @@ export async function createTrip(body) {
 
   const response = await fetch(`${baseUrl}/api/trips`, {
     method: 'POST',
+    credentials: 'include',
     headers: {
-      'Content-Type': 'application/json',
-      'X-User-Id': userId
+      'Content-Type': 'application/json'
     },
     body: JSON.stringify(body)
   })
 
   if (!response.ok) {
     await handleError(response, 'Не удалось создать поездку')
+  }
+
+  return await response.json()
+}
+
+export async function assignTrip(id, assigneeUserId) {
+  const response = await fetch(
+    `${baseUrl}/api/trips/${id}/assignee`,
+    {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ assigneeUserId })
+    }
+  )
+
+  if (!response.ok) {
+    await handleError(response, 'Не удалось назначить проводника')
+  }
+
+  return await response.json()
+}
+
+export async function changeTripStatus(id, status) {
+  const response = await fetch(
+    `${baseUrl}/api/trips/${id}/status`,
+    {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ status })
+    }
+  )
+
+  if (!response.ok) {
+    await handleError(response, 'Не удалось изменить статус')
   }
 
   return await response.json()

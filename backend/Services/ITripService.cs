@@ -9,5 +9,9 @@ public interface ITripService
     Trip? GetById(int id);
     Trip Create(CreateTripRequest request, int userId);
     Trip? Assign(int id, int assigneeUserId);
-    Trip? ChangeStatus(int id, string status);
+    Trip? ChangeStatus(
+        int id,
+        string status,
+        int userId,
+        string role);
 }

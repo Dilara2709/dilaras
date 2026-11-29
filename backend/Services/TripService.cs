@@ -1,4 +1,3 @@
-
 using backend.Data;
 using backend.Dtos;
 using backend.Models;
@@ -58,40 +57,33 @@ public class TripService : ITripService
 
     public Trip Create(CreateTripRequest request, int userId)
     {
-        // Удаляем лишние пробелы
         var title = request.Title?.Trim() ?? "";
         var description = request.Description?.Trim() ?? "";
 
-        // Проверяем длину названия
         if (title.Length < 5 || title.Length > 80)
         {
             throw new ArgumentException(
                 "Тема должна содержать от 5 до 80 символов.");
         }
 
-        // Проверяем длину описания
         if (description.Length < 10 || description.Length > 500)
         {
             throw new ArgumentException(
                 "Описание должно содержать от 10 до 500 символов.");
         }
 
-        // Проверяем существование типа вагона
         if (!_db.Carriages.Any(c => c.Id == request.CarriageId))
         {
             throw new ArgumentException(
                 "Указанный тип вагона не существует.");
         }
 
-        // Проверяем существование создателя поездки
         if (!_db.Users.Any(u => u.Id == userId))
         {
             throw new ArgumentException(
                 "Пользователь не существует.");
         }
 
-        // Создание поездки и присвоение номера
-        // выполняются в одной транзакции
         using var transaction = _db.Database.BeginTransaction();
 
         var trip = new Trip
@@ -109,8 +101,6 @@ public class TripService : ITripService
         _db.Trips.Add(trip);
         _db.SaveChanges();
 
-        // Формируем человекочитаемый номер
-        // на основе полученного идентификатора
         trip.Number = $"П-{trip.Id:D4}";
 
         _db.SaveChanges();
@@ -122,13 +112,14 @@ public class TripService : ITripService
 
     public Trip? Assign(int id, int assigneeUserId)
     {
+        using var transaction = _db.Database.BeginTransaction(
+            System.Data.IsolationLevel.RepeatableRead);
+
         var trip = _db.Trips.FirstOrDefault(t => t.Id == id);
 
         if (trip is null)
             return null;
 
-        // Нельзя назначать проводника на завершённую
-        // или отменённую поездку
         if (trip.Status == "Closed" ||
             trip.Status == "Cancelled")
         {
@@ -136,7 +127,6 @@ public class TripService : ITripService
                 "Нельзя назначить проводника на завершённую или отменённую поездку.");
         }
 
-        // Проверяем существование пользователя
         var user = _db.Users.AsNoTracking()
             .FirstOrDefault(u => u.Id == assigneeUserId);
 
@@ -146,15 +136,12 @@ public class TripService : ITripService
                 "Назначаемый пользователь не существует.");
         }
 
-        // Ответственным может быть только проводник
         if (user.Role != "conductor")
         {
             throw new ArgumentException(
                 "Ответственным может быть только проводник.");
         }
 
-        // Создатель не может быть ответственным
-        // за собственную поездку
         if (trip.CreatedByUserId == assigneeUserId)
         {
             throw new InvalidOperationException(
@@ -165,17 +152,26 @@ public class TripService : ITripService
 
         _db.SaveChanges();
 
+        transaction.Commit();
+
         return trip;
     }
 
-    public Trip? ChangeStatus(int id, string status)
+    public Trip? ChangeStatus(
+        int id,
+        string status,
+        int userId,
+        string role)
     {
+        using var transaction = _db.Database.BeginTransaction(
+            System.Data.IsolationLevel.RepeatableRead);
+
         var trip = _db.Trips.FirstOrDefault(t => t.Id == id);
 
         if (trip is null)
             return null;
 
-        // Проверяем допустимость значения статуса
+        // Проверка допустимости статуса
         if (status != "New" &&
             status != "InProgress" &&
             status != "Closed" &&
@@ -185,7 +181,34 @@ public class TripService : ITripService
                 "Недопустимый статус поездки.");
         }
 
-        // Проверяем допустимость перехода
+        // Проверка прав пассажира
+        if (role == "passenger")
+        {
+            if (trip.CreatedByUserId != userId ||
+                status != "Cancelled")
+            {
+                throw new UnauthorizedAccessException(
+                    "Пассажир может отменять только свои поездки.");
+            }
+        }
+
+        // Проверка прав проводника
+        else if (role == "conductor")
+        {
+            if (trip.AssigneeUserId != userId ||
+                (status != "InProgress" && status != "Closed"))
+            {
+                throw new UnauthorizedAccessException(
+                    "Проводник может изменять только назначенные ему поездки.");
+            }
+        }
+        else
+        {
+            throw new UnauthorizedAccessException(
+                "Недостаточно прав.");
+        }
+
+        // Проверка допустимости перехода
         bool allowed =
             (trip.Status == "New" && status == "InProgress") ||
             (trip.Status == "InProgress" && status == "Closed") ||
@@ -208,6 +231,8 @@ public class TripService : ITripService
         trip.Status = status;
 
         _db.SaveChanges();
+
+        transaction.Commit();
 
         return trip;
     }
