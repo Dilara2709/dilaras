@@ -45,3 +45,11 @@ __screenshots__/
 
 # moi faily
 .env
+
+# Database backups and local configuration
+*.dump
+*.backup
+*.bak
+**/appsettings.Development.json
+.env.*
+!.env.example
