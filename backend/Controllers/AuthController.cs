@@ -1,3 +1,4 @@
+
 using backend.Auth;
 using backend.Dtos;
 using Microsoft.AspNetCore.Authentication;
@@ -25,6 +26,11 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     [HttpPost("login")]
     [EnableRateLimiting("login")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), 400)]
+    [ProducesResponseType(typeof(ProblemDetails), 401)]
+    [ProducesResponseType(typeof(ProblemDetails), 429)]
+    [ProducesResponseType(typeof(ProblemDetails), 500)]
     public async Task<IActionResult> Login(
         [FromBody] LoginRequest request)
     {
@@ -34,10 +40,10 @@ public class AuthController : ControllerBase
 
         if (user is null)
         {
-            return Unauthorized(new
-            {
-                message = "Неверный логин или пароль"
-            });
+            return Problem(
+                statusCode: 401,
+                title: "Ошибка аутентификации",
+                detail: "Неверный логин или пароль");
         }
 
         var claims = new List<Claim>
@@ -85,6 +91,9 @@ public class AuthController : ControllerBase
     // POST /api/auth/logout
     [Authorize]
     [HttpPost("logout")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(typeof(ProblemDetails), 401)]
+    [ProducesResponseType(typeof(ProblemDetails), 500)]
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync(
@@ -99,17 +108,26 @@ public class AuthController : ControllerBase
     // GET /api/auth/me
     [Authorize]
     [HttpGet("me")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(typeof(ProblemDetails), 401)]
+    [ProducesResponseType(typeof(ProblemDetails), 500)]
     public IActionResult Me()
     {
+        if (!int.TryParse(
+            User.FindFirstValue(ClaimTypes.NameIdentifier),
+            out var userId) || userId <= 0)
+        {
+            return Problem(
+                statusCode: 401,
+                title: "Ошибка аутентификации",
+                detail: "Некорректный идентификатор пользователя");
+        }
+
         return Ok(new
         {
-            id = int.Parse(
-                User.FindFirstValue(ClaimTypes.NameIdentifier)!),
-
+            id = userId,
             login = User.Identity?.Name,
-
             fullName = User.FindFirstValue("fullName"),
-
             role = User.FindFirstValue(ClaimTypes.Role)
         });
     }

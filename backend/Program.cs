@@ -1,3 +1,4 @@
+
 using backend.Data;
 using backend.Services;
 using backend.Auth;
@@ -19,6 +20,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<ITripService, TripService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+
+// Единый формат ошибок API
+builder.Services.AddProblemDetails();
 
 // Cookie-аутентификация
 builder.Services
@@ -83,6 +87,13 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+// Глобальная обработка необработанных исключений
+app.UseExceptionHandler();
+
+// ProblemDetails для ответов без тела:
+// 401, 403, 404, 429 и других ошибок
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
